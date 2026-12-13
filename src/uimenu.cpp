@@ -984,11 +984,45 @@ void CUIMenu::EventHandler(TMenuEvent Event)
 		break;
 
 	case MenuEventHome:
-	    if (m_pConfig->GetDefaultScreen() == 1)
+	{
+	    // Detect the two Home destinations. Performance / Load is a handler
+	    // screen (m_pCurrentMenu == nullptr) after the Load item is selected.
+	    const bool bInPerformanceLoad =
+	        (m_pCurrentMenu == nullptr && m_pParentMenu == s_PerformanceMenu && m_nCurrentMenuItem == 0) ||
+	        (m_pCurrentMenu == s_PerformanceMenu && m_pParentMenu == s_MainMenu && m_nCurrentSelection == 0);
+	
+	    // TG1 can also contain nested pages. Check the menu stack so Home
+	    // continues to recognize TG1 while one of its child pages is open.
+	    bool bInTG1 = m_pCurrentMenu == s_TGMenu && m_nCurrentParameter == 0;
+	
+	    for (int n = 0; !bInTG1 && n < m_nCurrentMenuDepth; ++n)
 	    {
-	        // Home follows the configured boot screen: Performance / Load.
-	        // Always start navigation at the root menu. This is important when
-	        // only one TG is active, because the constructor then starts in TG1.
+	        if (m_MenuStackMenu[n] == s_MainMenu && m_nMenuStackSelection[n] == 0)
+	        {
+	            bInTG1 = true;
+	        }
+	    }
+	
+	    // Toggle between TG1 and Performance / Load when already on either
+	    // destination. From other menus, return to the configured default.
+	    bool bGoToPerformanceLoad;
+	
+	    if (bInPerformanceLoad)
+	    {
+	        bGoToPerformanceLoad = false;
+	    }
+	    else if (bInTG1)
+	    {
+	        bGoToPerformanceLoad = true;
+	    }
+	    else
+	    {
+	        bGoToPerformanceLoad = m_pConfig->GetDefaultScreen() == 1;
+	    }
+	
+	    if (bGoToPerformanceLoad)
+	    {
+	        // Start at the root menu, then select Performance -> Load.
 	        m_pParentMenu = s_MenuRoot;
 	        m_pCurrentMenu = s_MainMenu;
 	        m_nCurrentMenuItem = 0;
@@ -996,14 +1030,13 @@ void CUIMenu::EventHandler(TMenuEvent Event)
 	        m_nCurrentParameter = 0;
 	        m_nCurrentMenuDepth = 0;
 	
-	        // Select the last main-menu item (Performance), then its first item (Load).
 	        EventHandler(MenuEventStepDown);
 	        EventHandler(MenuEventSelect);
 	        EventHandler(MenuEventSelect);
 	    }
-	    else if (m_nToneGenerators == 1)
+	    else
 	    {
-	        // "Home" is the TG1 menu if only one TG is active.
+	        // Open the TG1 menu directly, independent of the number of active TGs.
 	        m_pParentMenu = s_MainMenu;
 	        m_pCurrentMenu = s_TGMenu;
 	        m_nCurrentMenuItem = 0;
@@ -1011,25 +1044,17 @@ void CUIMenu::EventHandler(TMenuEvent Event)
 	        m_nCurrentParameter = 0;
 	        m_nCurrentMenuDepth = 1;
 	
-	        // Place the "root" menu at the top of the stack.
+	        // Place the root and main menu at the top of the stack.
 	        m_MenuStackParent[0] = s_MenuRoot;
 	        m_MenuStackMenu[0] = s_MainMenu;
 	        m_nMenuStackItem[0] = 0;
 	        m_nMenuStackSelection[0] = 0;
 	        m_nMenuStackParameter[0] = 0;
 	    }
-	    else
-	    {
-	        m_pParentMenu = s_MenuRoot;
-	        m_pCurrentMenu = s_MainMenu;
-	        m_nCurrentMenuItem = 0;
-	        m_nCurrentSelection = 0;
-	        m_nCurrentParameter = 0;
-	        m_nCurrentMenuDepth = 0;
-	    }
 	
 	    EventHandler(MenuEventUpdate);
 	    break;
+	}
 
 	case MenuEventPgmUp:
 	case MenuEventPgmDown:
