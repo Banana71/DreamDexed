@@ -5,8 +5,9 @@ env:
 
 on:
   push:
-    branches: [ main, test/Net-IP ]
+    branches: [ main ]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build64:
