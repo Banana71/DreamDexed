@@ -5,9 +5,10 @@ env:
 
 on:
   push:
-    branches: [ main, test/Net-IP ]
+    branches: [ main ]
   pull_request:
-
+  workflow_dispatch:
+  
 jobs:
   build64:
     name: Build 64-bit kernels
