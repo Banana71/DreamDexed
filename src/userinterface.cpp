@@ -290,7 +290,9 @@ void CUserInterface::DisplayWrite(const char *pMenu, const char *pParam, const c
 
 	size_t nLine1Len = nParamLen + nFill1Len + nMenuLen;
 
-	size_t nArrowsLen = 2;
+	// Reserve display columns only for arrows that are actually displayed.
+	size_t nArrowsLen = (bArrowDown ? 1 : 0) + (bArrowUp ? 1 : 0);
+
 	size_t nValueLen = std::min(nLineMaxLen - nArrowsLen, strlen(pValue));
 	size_t nFill2Len = bArrowUp ? nLineMaxLen - nArrowsLen - nValueLen : 0;
 	size_t nLine2Len = nValueLen + nFill2Len + nArrowsLen;
@@ -314,7 +316,9 @@ void CUserInterface::DisplayWrite(const char *pMenu, const char *pParam, const c
 	memcpy(pLines + nOffset, pMenu, nMenuLen);
 	nOffset += nMenuLen;
 
-	pLines[nOffset++] = bArrowDown ? '<' : ' ';
+	// Display left navigation arrow only when needed.
+	if (bArrowDown)
+		pLines[nOffset++] = '<';
 
 	memcpy(pLines + nOffset, pValue, nValueLen);
 	nOffset += nValueLen;
@@ -322,7 +326,9 @@ void CUserInterface::DisplayWrite(const char *pMenu, const char *pParam, const c
 	memset(pLines + nOffset, ' ', nFill2Len);
 	nOffset += nFill2Len;
 
-	pLines[nOffset++] = bArrowUp ? '>' : ' ';
+	// Display right navigation arrow only when needed.
+	if (bArrowUp)
+		pLines[nOffset++] = '>';
 
 	memcpy(pLines + nOffset, pClear, nClearLen);
 	nOffset += nClearLen;
