@@ -785,9 +785,9 @@ const CUIMenu::TMenuItem CUIMenu::s_PerformanceMenu[] =
 
 const CUIMenu::TMenuItem CUIMenu::s_StatusMenu[] =
 {
+    {"Net IP", ShowIPAddr, 0, 0, .ShowDirect = true},
 	{"CPU Temp", ShowCPUTemp, 0, 0, .ShowDirect = true},
 	{"CPU Speed", ShowCPUSpeed, 0, 0, .ShowDirect = true},
-	{"Net IP", ShowIPAddr, 0, 0, .ShowDirect = true},
 	{"Version", ShowVersion, 0, 0, .ShowDirect = true},
 	{0},
 };
