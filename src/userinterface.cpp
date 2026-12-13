@@ -235,13 +235,12 @@ bool CUserInterface::Initialize()
 
 void CUserInterface::LoadDefaultScreen()
 {
-	// performance load
-	if (m_pConfig->GetDefaultScreen() == 1)
-	{
-		m_Menu.EventHandler(CUIMenu::MenuEventStepDown);
-		m_Menu.EventHandler(CUIMenu::MenuEventSelect);
-		m_Menu.EventHandler(CUIMenu::MenuEventSelect);
-	}
+    // Use the same navigation as the Home action so both lead to the
+    // configured destination, including when only one TG is active.
+    if (m_pConfig->GetDefaultScreen() == 1)
+    {
+        m_Menu.EventHandler(CUIMenu::MenuEventHome);
+    }
 }
 
 void CUserInterface::Process()
