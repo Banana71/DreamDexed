@@ -984,33 +984,52 @@ void CUIMenu::EventHandler(TMenuEvent Event)
 		break;
 
 	case MenuEventHome:
-		if (m_nToneGenerators == 1)
-		{
-			// "Home" is the TG0 menu if only one TG active
-			m_pParentMenu = s_MainMenu;
-			m_pCurrentMenu = s_TGMenu;
-			m_nCurrentMenuItem = 0;
-			m_nCurrentSelection = 0;
-			m_nCurrentParameter = 0;
-			m_nCurrentMenuDepth = 1;
-			// Place the "root" menu at the top of the stack
-			m_MenuStackParent[0] = s_MenuRoot;
-			m_MenuStackMenu[0] = s_MainMenu;
-			m_nMenuStackItem[0] = 0;
-			m_nMenuStackSelection[0] = 0;
-			m_nMenuStackParameter[0] = 0;
-		}
-		else
-		{
-			m_pParentMenu = s_MenuRoot;
-			m_pCurrentMenu = s_MainMenu;
-			m_nCurrentMenuItem = 0;
-			m_nCurrentSelection = 0;
-			m_nCurrentParameter = 0;
-			m_nCurrentMenuDepth = 0;
-		}
-		EventHandler(MenuEventUpdate);
-		break;
+	    if (m_pConfig->GetDefaultScreen() == 1)
+	    {
+	        // Home follows the configured boot screen: Performance / Load.
+	        // Always start navigation at the root menu. This is important when
+	        // only one TG is active, because the constructor then starts in TG1.
+	        m_pParentMenu = s_MenuRoot;
+	        m_pCurrentMenu = s_MainMenu;
+	        m_nCurrentMenuItem = 0;
+	        m_nCurrentSelection = 0;
+	        m_nCurrentParameter = 0;
+	        m_nCurrentMenuDepth = 0;
+	
+	        // Select the last main-menu item (Performance), then its first item (Load).
+	        EventHandler(MenuEventStepDown);
+	        EventHandler(MenuEventSelect);
+	        EventHandler(MenuEventSelect);
+	    }
+	    else if (m_nToneGenerators == 1)
+	    {
+	        // "Home" is the TG1 menu if only one TG is active.
+	        m_pParentMenu = s_MainMenu;
+	        m_pCurrentMenu = s_TGMenu;
+	        m_nCurrentMenuItem = 0;
+	        m_nCurrentSelection = 0;
+	        m_nCurrentParameter = 0;
+	        m_nCurrentMenuDepth = 1;
+	
+	        // Place the "root" menu at the top of the stack.
+	        m_MenuStackParent[0] = s_MenuRoot;
+	        m_MenuStackMenu[0] = s_MainMenu;
+	        m_nMenuStackItem[0] = 0;
+	        m_nMenuStackSelection[0] = 0;
+	        m_nMenuStackParameter[0] = 0;
+	    }
+	    else
+	    {
+	        m_pParentMenu = s_MenuRoot;
+	        m_pCurrentMenu = s_MainMenu;
+	        m_nCurrentMenuItem = 0;
+	        m_nCurrentSelection = 0;
+	        m_nCurrentParameter = 0;
+	        m_nCurrentMenuDepth = 0;
+	    }
+	
+	    EventHandler(MenuEventUpdate);
+	    break;
 
 	case MenuEventPgmUp:
 	case MenuEventPgmDown:
