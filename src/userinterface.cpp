@@ -316,7 +316,7 @@ void CUserInterface::DisplayWrite(const char *pMenu, const char *pParam, const c
 	memcpy(pLines + nOffset, pMenu, nMenuLen);
 	nOffset += nMenuLen;
 
-	// Display left navigation arrow only when needed.
+	// Display left navigation arrow only when needed...
 	if (bArrowDown)
 		pLines[nOffset++] = '<';
 
