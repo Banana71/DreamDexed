@@ -2784,7 +2784,7 @@ void CUIMenu::PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event)
 			}
 		}
 
-		pUIMenu->m_pUI->DisplayWrite(nPSelected.c_str(), "",
+		pUIMenu->m_pUI->DisplayWrite("", nPSelected.c_str(),
 					     Value.c_str(), true, true);
 		//						 nValue > 0, nValue < pUIMenu->m_pMiniDexed->GetLastPerformance());
 	}
