@@ -107,8 +107,6 @@ private:
 	static void EditTGParameter2(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void EditTGParameterModulation(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event);
-	static void PerformanceLiveScreen(CUIMenu *pUIMenu, TMenuEvent Event);
-	static void PerformanceLiveScreenOnSelect(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void SavePerformanceNewFile(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void EditPerformanceBankNumber(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void EditBusPerformanceBank(CUIMenu *pUIMenu, TMenuEvent Event);
@@ -137,10 +135,10 @@ private:
 
 	static void TimerHandler(TKernelTimerHandle hTimer, void *pParam, void *pContext);
 	static void TimerHandlerUpdate(TKernelTimerHandle hTimer, void *pParam, void *pContext);
+	static void TimerHandlerBankSplash(TKernelTimerHandle hTimer, void *pParam, void *pContext);
 
 	static void InputTxt(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void TimerHandlerNoBack(TKernelTimerHandle hTimer, void *pParam, void *pContext);
-	static void TimerHandlerLiveBankName(TKernelTimerHandle hTimer, void *pParam, void *pContext);
 
 	static void InputKeyDown(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void InputShiftKeyDown(CUIMenu *pUIMenu, TMenuEvent Event);
@@ -149,9 +147,6 @@ private:
 	static void StepDownEffect(CUIMenu *pUIMenu, TMenuEvent Event);
 	static void StepUpEffect(CUIMenu *pUIMenu, TMenuEvent Event);
 	static bool FXSlotFilter(CUIMenu *pUIMenu, TMenuEvent Event, int nValue);
-
-	int GetLiveScreenParameter(int nMode) const;
-	void SetLiveScreenParameter(int nMode, int nValue);
 
 private:
 	CUserInterface *m_pUI;
@@ -235,7 +230,6 @@ private:
 	bool m_bConfirmDeletePerformance = false;
 	int m_nSelectedPerformanceID = 0;
 	int m_nSelectedPerformanceBankID = 0;
-	int m_nLiveScreenMode = 0; // 0=P Performance, 1=M Master Volume, 2=C Cutoff, 3=R Resonance, 4=S LFO Speed
-	bool m_bLiveBankNameShow = false;
 	bool m_bSplashShow = false;
+	bool m_bPerformanceBankSplashShow = false;
 };

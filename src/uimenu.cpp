@@ -774,7 +774,7 @@ const CUIMenu::TParameter CUIMenu::s_OPParameter[] =
 
 const CUIMenu::TMenuItem CUIMenu::s_PerformanceMenu[] =
 {
-	{"Load", PerformanceLiveScreen, 0, 0, .OnSelect = PerformanceLiveScreenOnSelect},
+	{"Load", PerformanceMenu, 0, 0},
 	{"Save", MenuHandler, s_SaveMenu},
 	{"Delete", PerformanceMenu, 0, 1},
 	{"Bank", EditPerformanceBankNumber, 0, 0},
@@ -2437,6 +2437,16 @@ void CUIMenu::TimerHandlerNoBack(TKernelTimerHandle hTimer, void *pParam, void *
 	pThis->EventHandler(MenuEventUpdate);
 }
 
+void CUIMenu::TimerHandlerBankSplash(TKernelTimerHandle hTimer, void *pParam, void *pContext)
+{
+	CUIMenu *pThis = static_cast<CUIMenu *>(pContext);
+	assert(pThis);
+
+	pThis->m_bPerformanceBankSplashShow = false;
+
+	pThis->EventHandler(MenuEventUpdate);
+}
+
 void CUIMenu::InputKeyDown(CUIMenu *pUIMenu, TMenuEvent Event)
 {
 	assert(pUIMenu);
@@ -2605,6 +2615,7 @@ void CUIMenu::PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event)
 			break;
 
 		case MenuEventStepDown:
+			pUIMenu->m_bPerformanceBankSplashShow = false;
 			do
 			{
 				if (nValue == 0)
@@ -2625,6 +2636,7 @@ void CUIMenu::PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event)
 			break;
 
 		case MenuEventStepUp:
+			pUIMenu->m_bPerformanceBankSplashShow = false;
 			do
 			{
 				if (nValue == nLastPerformance)
@@ -2660,6 +2672,8 @@ void CUIMenu::PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event)
 			pUIMenu->m_nSelectedPerformanceBankID = nBankValue;
 			pUIMenu->m_pMiniDexed->SetParameter(CMiniDexed::ParameterPerformanceBank, nBankValue);
 			pUIMenu->m_pMiniDexed->SetFirstPerformance();
+			pUIMenu->m_bPerformanceBankSplashShow = true;
+			CTimer::Get()->StartKernelTimer(MSEC2HZ(3000), TimerHandlerBankSplash, 0, pUIMenu);
 			break;
 
 		case MenuEventPressAndStepUp:
@@ -2678,6 +2692,8 @@ void CUIMenu::PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event)
 			pUIMenu->m_nSelectedPerformanceBankID = nBankValue;
 			pUIMenu->m_pMiniDexed->SetParameter(CMiniDexed::ParameterPerformanceBank, nBankValue);
 			pUIMenu->m_pMiniDexed->SetFirstPerformance();
+			pUIMenu->m_bPerformanceBankSplashShow = true;
+			CTimer::Get()->StartKernelTimer(MSEC2HZ(3000), TimerHandlerBankSplash, 0, pUIMenu);
 			break;
 
 		case MenuEventSelect:
@@ -2749,17 +2765,26 @@ void CUIMenu::PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event)
 		std::string nPSelected = "000";
 		nPSelected += std::to_string(nBankNum + 1); // Convert to user-facing bank number rather than index
 		nPSelected = nPSelected.substr(nPSelected.length() - 3, 3);
-		std::string nPPerf = "000";
-		nPPerf += std::to_string(nValue + 1); // Convert to user-facing performance number rather than index
-		nPPerf = nPPerf.substr(nPPerf.length() - 3, 3);
 
-		nPSelected += ":" + nPPerf;
-		if (bPerformanceSelectToLoad && nValue == pUIMenu->m_pMiniDexed->GetActualPerformanceID())
+		if (pUIMenu->m_bPerformanceBankSplashShow)
 		{
-			nPSelected += " [L]";
+			// Show bank number and bank name for a short time after a bank change
+			nPSelected += ":" + pUIMenu->m_pMiniDexed->GetPerformanceConfig()->GetPerformanceBankName(nBankNum);
+		}
+		else
+		{
+			std::string nPPerf = "000";
+			nPPerf += std::to_string(nValue + 1); // Convert to user-facing performance number rather than index
+			nPPerf = nPPerf.substr(nPPerf.length() - 3, 3);
+
+			nPSelected += ":" + nPPerf;
+			if (bPerformanceSelectToLoad && nValue == pUIMenu->m_pMiniDexed->GetActualPerformanceID())
+			{
+				nPSelected += " [L]";
+			}
 		}
 
-		pUIMenu->m_pUI->DisplayWrite(pUIMenu->m_pParentMenu[pUIMenu->m_nCurrentMenuItem].Name, nPSelected.c_str(),
+		pUIMenu->m_pUI->DisplayWrite(nPSelected.c_str(), "",
 					     Value.c_str(), true, true);
 		//						 nValue > 0, nValue < pUIMenu->m_pMiniDexed->GetLastPerformance());
 	}
@@ -2767,268 +2792,6 @@ void CUIMenu::PerformanceMenu(CUIMenu *pUIMenu, TMenuEvent Event)
 	{
 		pUIMenu->m_pUI->DisplayWrite("", "Delete?", pUIMenu->m_bConfirmDeletePerformance ? "Yes" : "No", false, false);
 	}
-}
-
-int CUIMenu::GetLiveScreenParameter(int nMode) const
-{
-	CMiniDexed *pMD = m_pMiniDexed;
-
-	switch (nMode)
-	{
-	case 1: // M: master volume
-		return pMD->GetParameter(CMiniDexed::ParameterMasterVolume);
-
-	case 2: // C: cutoff (TG1 shown, applied to all TGs)
-		return pMD->GetTGParameter(CMiniDexed::TGParameterCutoff, 0);
-
-	case 3: // R: resonance
-		return pMD->GetTGParameter(CMiniDexed::TGParameterResonance, 0);
-
-	case 4: // S: LFO speed
-		return pMD->GetVoiceParameter(DEXED_LFO_SPEED, CMiniDexed::NoOP, 0);
-
-	default:
-		return 0;
-	}
-}
-
-void CUIMenu::SetLiveScreenParameter(int nMode, int nValue)
-{
-	CMiniDexed *pMD = m_pMiniDexed;
-
-	switch (nMode)
-	{
-	case 1: // M: master volume (global)
-		pMD->SetParameter(CMiniDexed::ParameterMasterVolume, nValue);
-		break;
-
-	case 2: // C: cutoff for all TGs
-		for (int i = 0; i < m_nToneGenerators; i++)
-		{
-			pMD->SetCutoff(nValue, i);
-		}
-		break;
-
-	case 3: // R: resonance for all TGs
-		for (int i = 0; i < m_nToneGenerators; i++)
-		{
-			pMD->SetResonance(nValue, i);
-		}
-		break;
-
-	case 4: // S: LFO speed for all TGs
-		for (int i = 0; i < m_nToneGenerators; i++)
-		{
-			pMD->SetVoiceParameter(DEXED_LFO_SPEED, nValue, CMiniDexed::NoOP, i);
-		}
-		break;
-
-	default:
-		break;
-	}
-}
-
-void CUIMenu::PerformanceLiveScreenOnSelect(CUIMenu *pUIMenu, TMenuEvent Event)
-{
-	// Reset the live screen when it is entered.
-	pUIMenu->m_nLiveScreenMode = 0; // P
-	pUIMenu->m_bLiveBankNameShow = false;
-	pUIMenu->m_nSelectedPerformanceID = pUIMenu->m_pMiniDexed->GetActualPerformanceID();
-	pUIMenu->m_nSelectedPerformanceBankID = pUIMenu->m_pMiniDexed->GetPerformanceBank();
-}
-
-void CUIMenu::PerformanceLiveScreen(CUIMenu *pUIMenu, TMenuEvent Event)
-{
-	int nCurMode = pUIMenu->m_nLiveScreenMode;
-
-	int nValue = pUIMenu->m_nSelectedPerformanceID;
-	int nStart = nValue;
-
-	int nBankValue = pUIMenu->m_nSelectedPerformanceBankID;
-	int nBankStart = nBankValue;
-
-	if ((Event == MenuEventUpdate || Event == MenuEventUpdateParameter) && nCurMode == 0)
-	{
-		// Keep the displayed performance in sync with what is actually loaded.
-		pUIMenu->m_nSelectedPerformanceID = pUIMenu->m_pMiniDexed->GetActualPerformanceID();
-		pUIMenu->m_nSelectedPerformanceBankID = pUIMenu->m_pMiniDexed->GetPerformanceBank();
-	}
-
-	switch (Event)
-	{
-	case MenuEventUpdate:
-	case MenuEventUpdateParameter:
-		break;
-
-	case MenuEventSelect: // cycle P -> M -> C -> R -> S -> P
-		pUIMenu->m_nLiveScreenMode = (nCurMode + 1) % 5;
-		pUIMenu->m_bLiveBankNameShow = false;
-		break;
-
-	case MenuEventStepDown:
-		if (nCurMode == 0) // P: performance
-		{
-			do
-			{
-				if (nValue == 0)
-				{
-					nValue = pUIMenu->m_pMiniDexed->GetLastPerformance();
-				}
-				else if (nValue > 0)
-				{
-					--nValue;
-				}
-			} while (!pUIMenu->m_pMiniDexed->IsValidPerformance(nValue) && nValue != nStart);
-
-			pUIMenu->m_nSelectedPerformanceID = nValue;
-			pUIMenu->m_pMiniDexed->SetNewPerformance(nValue);
-		}
-		else // M/C/R/S parameter
-		{
-			int nCurrent = pUIMenu->GetLiveScreenParameter(nCurMode);
-			nCurrent -= 1;
-			if (nCurrent < 0)
-			{
-				nCurrent = 0;
-			}
-
-			pUIMenu->SetLiveScreenParameter(nCurMode, nCurrent);
-		}
-		break;
-
-	case MenuEventStepUp:
-		if (nCurMode == 0) // P: performance
-		{
-			do
-			{
-				if (nValue == pUIMenu->m_pMiniDexed->GetLastPerformance())
-				{
-					nValue = 0;
-				}
-				else if (nValue < pUIMenu->m_pMiniDexed->GetLastPerformance())
-				{
-					++nValue;
-				}
-			} while (!pUIMenu->m_pMiniDexed->IsValidPerformance(nValue) && nValue != nStart);
-
-			pUIMenu->m_nSelectedPerformanceID = nValue;
-			pUIMenu->m_pMiniDexed->SetNewPerformance(nValue);
-		}
-		else // M/C/R/S parameter
-		{
-			int nCurrent = pUIMenu->GetLiveScreenParameter(nCurMode);
-			nCurrent += 1;
-			int nMax = nCurMode == 1 ? 127 : 99;
-			if (nCurrent > nMax)
-			{
-				nCurrent = nMax;
-			}
-
-			pUIMenu->SetLiveScreenParameter(nCurMode, nCurrent);
-		}
-		break;
-
-	case MenuEventPressAndStepDown:
-	case MenuEventPressAndStepUp:
-	{
-		bool bUp = Event == MenuEventPressAndStepUp;
-
-		do
-		{
-			if (bUp)
-			{
-				if (nBankValue == pUIMenu->m_pMiniDexed->GetLastPerformanceBank())
-				{
-					nBankValue = 0;
-				}
-				else if (nBankValue < pUIMenu->m_pMiniDexed->GetLastPerformanceBank())
-				{
-					++nBankValue;
-				}
-			}
-			else
-			{
-				if (nBankValue == 0)
-				{
-					nBankValue = pUIMenu->m_pMiniDexed->GetLastPerformanceBank();
-				}
-				else if (nBankValue > 0)
-				{
-					--nBankValue;
-				}
-			}
-		} while (!pUIMenu->m_pMiniDexed->IsValidPerformanceBank(nBankValue) && nBankValue != nBankStart);
-
-		pUIMenu->m_nSelectedPerformanceBankID = nBankValue;
-		pUIMenu->m_pMiniDexed->SetParameter(CMiniDexed::ParameterPerformanceBank, nBankValue);
-		pUIMenu->m_pMiniDexed->SetFirstPerformance();
-		pUIMenu->m_bLiveBankNameShow = true;
-		CTimer::Get()->StartKernelTimer(MSEC2HZ(3000), TimerHandlerLiveBankName, 0, pUIMenu);
-		break;
-	}
-
-	default:
-		return;
-	}
-
-	int nMode = pUIMenu->m_nLiveScreenMode;
-	std::string Value = pUIMenu->m_pMiniDexed->GetPerformanceName(pUIMenu->m_nSelectedPerformanceID);
-	std::string Param;
-
-	if (pUIMenu->m_bLiveBankNameShow)
-	{
-		Param = pUIMenu->m_pMiniDexed->GetPerformanceConfig()->GetPerformanceBankName(pUIMenu->m_nSelectedPerformanceBankID);
-	}
-	else
-	{
-		switch (nMode)
-		{
-		case 0: // P: bank : performance number
-		{
-			std::string nPBank = "000";
-			nPBank += std::to_string(pUIMenu->m_pMiniDexed->GetPerformanceBank() + 1);
-			nPBank = nPBank.substr(nPBank.length() - 3, 3);
-
-			std::string nPPerf = "000";
-			nPPerf += std::to_string(pUIMenu->m_nSelectedPerformanceID + 1);
-			nPPerf = nPPerf.substr(nPPerf.length() - 3, 3);
-
-			Param = "P:" + nPBank + ":" + nPPerf;
-			break;
-		}
-
-		case 1:
-			Param = "M:" + std::to_string(pUIMenu->GetLiveScreenParameter(nMode));
-			break;
-
-		case 2:
-			Param = "C:" + std::to_string(pUIMenu->GetLiveScreenParameter(nMode));
-			break;
-
-		case 3:
-			Param = "R:" + std::to_string(pUIMenu->GetLiveScreenParameter(nMode));
-			break;
-
-		case 4:
-			Param = "S:" + std::to_string(pUIMenu->GetLiveScreenParameter(nMode));
-			break;
-
-		default:
-			break;
-		}
-	}
-
-	pUIMenu->m_pUI->DisplayWrite("", Param.c_str(), Value.c_str(), false, false);
-}
-
-void CUIMenu::TimerHandlerLiveBankName(TKernelTimerHandle hTimer, void *pParam, void *pContext)
-{
-	CUIMenu *pThis = static_cast<CUIMenu *>(pContext);
-	assert(pThis);
-
-	pThis->m_bLiveBankNameShow = false;
-
-	pThis->EventHandler(MenuEventUpdate);
 }
 
 void CUIMenu::EditPerformanceBankNumber(CUIMenu *pUIMenu, TMenuEvent Event)
