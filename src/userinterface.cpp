@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 #include <circle/font.h>
@@ -235,12 +236,13 @@ bool CUserInterface::Initialize()
 
 void CUserInterface::LoadDefaultScreen()
 {
-    // Use the same navigation as the Home action so both lead to the
-    // configured destination, including when only one TG is active.
-    if (m_pConfig->GetDefaultScreen() == 1)
-    {
-        m_Menu.EventHandler(CUIMenu::MenuEventHome);
-    }
+	// performance load
+	if (m_pConfig->GetDefaultScreen() == 1)
+	{
+		m_Menu.EventHandler(CUIMenu::MenuEventStepDown);
+		m_Menu.EventHandler(CUIMenu::MenuEventSelect);
+		m_Menu.EventHandler(CUIMenu::MenuEventSelect);
+	}
 }
 
 void CUserInterface::Process()
@@ -265,8 +267,95 @@ void CUserInterface::DisplayChanged()
 	m_Menu.EventHandler(CUIMenu::MenuEventUpdate);
 }
 
+// Returns the number of bytes of the escape sequence, which starts at pText.
+// The sequences are the ones, which are supported by CCharDevice
+// (see circle/addon/display/chardevice.h).
+static size_t EscapeSequenceLength(const char *pText)
+{
+	assert(pText);
+	assert(pText[0] == '\x1B');
+
+	if (pText[1] == '\0')
+	{
+		return 1;
+	}
+
+	if (pText[1] == '[') // CSI sequence: ESC [ <parameter bytes> <final byte>
+	{
+		size_t nLen = 2;
+
+		while (   pText[nLen] != '\0'
+		       && (static_cast<unsigned char>(pText[nLen]) < 0x40
+			|| static_cast<unsigned char>(pText[nLen]) > 0x7E))
+		{
+			nLen++;
+		}
+
+		if (pText[nLen] != '\0')
+		{
+			nLen++; // final byte
+		}
+
+		return nLen;
+	}
+
+	if (pText[1] == 'd' && pText[2] != '\0') // autopage mode: ESC d + / ESC d *
+	{
+		return 3;
+	}
+
+	return 2; // ESC followed by any other character
+}
+
+// Returns the number of bytes of the longest prefix of pText, which fits into
+// nMaxColumns display columns. Escape sequences and control characters do not
+// use a display column and are never cut in the middle. *pnColumns returns the
+// number of display columns, which are used by this prefix.
+static size_t VisiblePrefixLength(const char *pText, size_t nMaxColumns,
+				  size_t *pnColumns)
+{
+	assert(pText);
+
+	size_t nBytes = 0;
+	size_t nColumns = 0;
+
+	while (pText[nBytes] != '\0')
+	{
+		unsigned char uchChar = static_cast<unsigned char>(pText[nBytes]);
+
+		if (uchChar == 0x1B) // ANSI escape sequence
+		{
+			nBytes += EscapeSequenceLength(pText + nBytes);
+
+			continue;
+		}
+
+		if (uchChar < ' ') // control character is not displayed
+		{
+			nBytes++;
+
+			continue;
+		}
+
+		if (nColumns >= nMaxColumns) // line is full
+		{
+			break;
+		}
+
+		nColumns++;
+		nBytes++;
+	}
+
+	if (pnColumns)
+	{
+		*pnColumns = nColumns;
+	}
+
+	return nBytes;
+}
+
 void CUserInterface::DisplayWrite(const char *pMenu, const char *pParam, const char *pValue,
-				  bool bArrowDown, bool bArrowUp)
+				  bool bArrowDown, bool bArrowUp, int nCursorColumn)
 {
 	assert(pMenu);
 	assert(pParam);
@@ -280,28 +369,59 @@ void CUserInterface::DisplayWrite(const char *pMenu, const char *pParam, const c
 	const char *pClear = "\x1B[K"; // clear end of line
 	size_t nClearLen = strlen(pClear);
 
-	size_t nParamLen = std::min(nLineMaxLen, strlen(pParam));
-	size_t nMenuLen = strlen(pMenu);
-	size_t nFill1Len = nLineMaxLen > nParamLen + nMenuLen ? nLineMaxLen - nParamLen - nMenuLen : 1;
-
-	nFill1Len = std::min(nLineMaxLen - nParamLen, nFill1Len);
-	nMenuLen = std::min(nLineMaxLen - nParamLen - nFill1Len, nMenuLen);
-
-	size_t nLine1Len = nParamLen + nFill1Len + nMenuLen;
-
 	// Reserve display columns only for arrows that are actually displayed.
 	size_t nArrowsLen = (bArrowDown ? 1 : 0) + (bArrowUp ? 1 : 0);
 
-	size_t nValueLen = std::min(nLineMaxLen - nArrowsLen, strlen(pValue));
-	size_t nFill2Len = bArrowUp ? nLineMaxLen - nArrowsLen - nValueLen : 0;
-	size_t nLine2Len = nValueLen + nFill2Len + nArrowsLen;
+	// First line: PARAM <fill> MENU
+	size_t nParamColumns;
+	size_t nParamLen = VisiblePrefixLength(pParam, nLineMaxLen, &nParamColumns);
+
+	size_t nMenuColumnsAll;
+	VisiblePrefixLength(pMenu, nLineMaxLen, &nMenuColumnsAll);
+
+	// Keep at least one empty column between PARAM and MENU.
+	size_t nFill1Len = nLineMaxLen > nParamColumns + nMenuColumnsAll ?
+		nLineMaxLen - nParamColumns - nMenuColumnsAll : 1;
+
+	nFill1Len = std::min(nLineMaxLen - nParamColumns, nFill1Len);
+
+	size_t nMenuColumns = std::min(nLineMaxLen - nParamColumns - nFill1Len,
+				       nMenuColumnsAll);
+	size_t nMenuLen = VisiblePrefixLength(pMenu, nMenuColumns, 0);
+
+	// Second line: [<] VALUE <fill> [>]
+	size_t nValueColumns;
+	size_t nValueLen = VisiblePrefixLength(pValue, nLineMaxLen - nArrowsLen,
+					       &nValueColumns);
+
+	size_t nFill2Len = bArrowUp ? nLineMaxLen - nArrowsLen - nValueColumns : 0;
+	size_t nLine2Len = nValueColumns + nFill2Len + nArrowsLen;
 
 	if (nLine2Len >= nLineMaxLen)
-		nClearLen = 0;
+	{
+		nClearLen = 0; // line is full, there is nothing to clear
+	}
+
+	// Optional visible cursor on the second line (1-based column)
+	char CursorSeq[24];
+	size_t nCursorLen = 0;
+
+	if (nCursorColumn > 0)
+	{
+		if (static_cast<size_t>(nCursorColumn) > nLineMaxLen)
+		{
+			nCursorColumn = static_cast<int>(nLineMaxLen);
+		}
+
+		snprintf(CursorSeq, sizeof(CursorSeq), "\E[?25h\E[2;%dH", nCursorColumn);
+		nCursorLen = strlen(CursorSeq);
+	}
 
 	size_t nOffset = 0;
 
-	char pLines[nHdrLen + nLine1Len + nLine2Len + nClearLen + 1];
+	char pLines[nHdrLen + nParamLen + nFill1Len + nMenuLen + (bArrowDown ? 1 : 0)
+		    + nValueLen + nFill2Len + (bArrowUp ? 1 : 0) + nClearLen
+		    + nCursorLen + 1];
 
 	memcpy(pLines, pHdr, nHdrLen);
 	nOffset += nHdrLen;
@@ -329,8 +449,19 @@ void CUserInterface::DisplayWrite(const char *pMenu, const char *pParam, const c
 	if (bArrowUp)
 		pLines[nOffset++] = '>';
 
-	memcpy(pLines + nOffset, pClear, nClearLen);
-	nOffset += nClearLen;
+	// Clear the rest of the line, before the cursor is placed, because the
+	// rest of the line is empty only at this point.
+	if (nClearLen > 0)
+	{
+		memcpy(pLines + nOffset, pClear, nClearLen);
+		nOffset += nClearLen;
+	}
+
+	if (nCursorLen > 0)
+	{
+		memcpy(pLines + nOffset, CursorSeq, nCursorLen);
+		nOffset += nCursorLen;
+	}
 
 	pLines[nOffset++] = 0;
 

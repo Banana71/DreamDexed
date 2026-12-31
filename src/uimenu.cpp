@@ -3209,14 +3209,6 @@ void CUIMenu::InputTxt(CUIMenu *pUIMenu, TMenuEvent Event)
 		return;
 	}
 
-	// \E[2;%dH	Cursor move to row %1 and column %2 (starting at 1)
-	// \E[?25h	Normal cursor visible
-	// \E[?25l	Cursor invisible
-
-	std::string escCursor = "\E[?25h\E[2;"; // this is to locate cursor
-	escCursor += std::to_string(nPosition + 2);
-	escCursor += "H";
-
 	std::string Value = pUIMenu->m_InputText;
 	Value[nPosition] = nChar;
 	pUIMenu->m_InputText = Value;
@@ -3226,8 +3218,10 @@ void CUIMenu::InputTxt(CUIMenu *pUIMenu, TMenuEvent Event)
 		pUIMenu->m_pMiniDexed->SetVoiceName(pUIMenu->m_InputText, nTG);
 	}
 
-	Value = Value + " " + escCursor;
-	pUIMenu->m_pUI->DisplayWrite(MenuTitleR.c_str(), MenuTitleL.c_str(), Value.c_str(), false, false);
+	// The cursor position is passed to DisplayWrite, so that its escape
+	// sequence cannot be cut off on narrow displays.
+	pUIMenu->m_pUI->DisplayWrite(MenuTitleR.c_str(), MenuTitleL.c_str(), Value.c_str(),
+				     false, false, static_cast<int>(nPosition) + 2);
 }
 
 void CUIMenu::EditTGParameterModulation(CUIMenu *pUIMenu, TMenuEvent Event)

@@ -58,8 +58,10 @@ public:
 	// |PARAM       MENU|
 	// |[<]VALUE     [>]|
 	// +----------------+
+	// nCursorColumn: 1-based column on the second line, where a visible
+	// cursor is placed (-1 = no cursor)
 	void DisplayWrite(const char *pMenu, const char *pParam, const char *pValue,
-			  bool bArrowDown, bool bArrowUp);
+			  bool bArrowDown, bool bArrowUp, int nCursorColumn = -1);
 
 	// To be called from the MIDI device on reception of a MIDI CC message
 	void UIMIDICmdHandler(int nMidiCh, uint8_t nMidiType, uint8_t nMidiData1, uint8_t nMidiData2);
